@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentrix.dev/schemas/session_manifest-1.0.json",
+  "title": "Sentrix Capture Session Manifest",
+  "description": "Top-level record for one capture session. Ties device raw artifacts + cameras + descriptors + calibration + sync evidence + operator metadata together. Consumed by SentrixSync (devices + descriptor/calib refs as provenance + sync evidence) but Sync never branches on topology content.",
+  "type": "object",
+  "required": ["schema_version", "session_id", "created_utc", "devices"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "session_id": { "type": "string" },
+    "created_utc": { "type": "string", "format": "date-time" },
+    "capture_tool": { "type": "object", "properties": { "name": { "const": "SentrixCapture" }, "version": { "type": "string" } } },
+    "operator": { "type": "object", "additionalProperties": true, "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+    "task": {
+      "type": "object",
+      "description": "What was demonstrated. Free-form; passes through to dataset metadata.",
+      "additionalProperties": true,
+      "properties": { "label": { "type": "string" }, "description": { "type": "string" }, "tags": { "type": "array", "items": { "type": "string" } } }
+    },
+    "environment": { "type": "object", "additionalProperties": true },
+    "consent": { "type": "object", "additionalProperties": true, "properties": { "granted": { "type": "boolean" }, "ref": { "type": "string" } } },
+    "devices": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/device" }
+    },
+    "cameras": { "type": "array", "items": { "$ref": "#/$defs/camera" } },
+    "sync": {
+      "type": "object",
+      "description": "How devices/cameras share a time base. Capture only RECORDS evidence; Sync reconciles.",
+      "additionalProperties": false,
+      "properties": {
+        "method": { "type": "string", "enum": ["hardware_strobe", "shared_event", "wall_clock"] },
+        "strobe_master_device": { "type": "string", "description": "device_uid that emits the genlock strobe." },
+        "evidence_refs": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "duration_s": { "type": "number" },
+    "notes": { "type": "string" }
+  },
+  "$defs": {
+    "device": {
+      "type": "object",
+      "required": ["device_uid", "descriptor_version", "raw_ref"],
+      "additionalProperties": false,
+      "properties": {
+        "device_uid": { "type": "string", "description": "Stable per-physical-unit id (serial-derived)." },
+        "device_class": { "type": "string" },
+        "descriptor_version": { "type": "string" },
+        "descriptor_ref": { "type": "string", "description": "Path/URI to the topology descriptor used." },
+        "descriptor_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "calibration_ref": { "type": "string" },
+        "calibration_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "raw_ref": { "type": "string", "description": "Path/URI to raw.parquet (the SentrixSync ingest target)." },
+        "raw_mcap_ref": { "type": "string" },
+        "health_ref": { "type": "string" },
+        "sync_evidence_ref": { "type": "string" },
+        "ts_column": { "type": "string", "const": "t_capture_us", "description": "Timestamp column SentrixSync's adapter reads." },
+        "streams": {
+          "type": "array",
+          "description": "Stream inventory for downstream resolution. payload_kind matches SentrixSync/DataEngine conventions.",
+          "items": {
+            "type": "object",
+            "required": ["stream_id", "payload_kind", "nominal_rate_hz"],
+            "additionalProperties": false,
+            "properties": {
+              "stream_id": { "type": "string", "examples": ["tactile_field", "dynamics_accel", "dynamics_temp"] },
+              "payload_kind": { "type": "string" },
+              "nominal_rate_hz": { "type": "number" },
+              "units": { "type": "string" },
+              "shape": { "type": "array", "items": { "type": "integer" }, "description": "Logical shape, e.g. [n_mag,3]. Derived from descriptor, not hardcoded." }
+            }
+          }
+        }
+      }
+    },
+    "camera": {
+      "type": "object",
+      "required": ["cam_id", "video_ref"],
+      "additionalProperties": false,
+      "properties": {
+        "cam_id": { "type": "string" },
+        "kind": { "type": "string", "enum": ["rgb", "rgbd", "depth", "mono"] },
+        "model": { "type": "string" },
+        "video_ref": { "type": "string" },
+        "frames_ref": { "type": "string", "description": "Path to frames.parquet (pts + strobe_seq mapping)." },
+        "intrinsics_ref": { "type": "string" },
+        "genlocked": { "type": "boolean" }
+      }
+    }
+  }
+}

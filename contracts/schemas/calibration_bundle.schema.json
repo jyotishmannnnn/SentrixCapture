@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentrix.dev/schemas/calibration_bundle-1.0.json",
+  "title": "Sentrix Per-Unit Calibration Bundle",
+  "description": "Per-SERIAL calibration. Separate from the type-level topology descriptor so geometry is reused across units while calibration is per-device. NEVER applied at the edge; carried alongside raw data so downstream can subtract baseline / apply gains reproducibly.",
+  "type": "object",
+  "required": ["schema_version", "calib_version", "descriptor_version", "device_serial", "sensors"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "calib_version": { "type": "integer", "minimum": 1, "description": "Monotonic; matches calib_version stamped in every raw frame." },
+    "calib_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "descriptor_version": { "type": "string", "description": "Topology revision this bundle was produced for." },
+    "device_serial": { "type": "string" },
+    "produced_utc": { "type": "string", "format": "date-time" },
+    "jig_id": { "type": "string", "description": "Assembly/calibration jig identity (for cross-unit transfer discipline)." },
+    "sensors": {
+      "type": "object",
+      "description": "Keyed by sensor_id.",
+      "additionalProperties": { "$ref": "#/$defs/sensor_calib" }
+    }
+  },
+  "$defs": {
+    "sensor_calib": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "serial": { "type": "string" },
+        "baseline": {
+          "type": "array",
+          "description": "Per-channel no-contact baseline field/value (subtracted DOWNSTREAM only).",
+          "items": { "type": "number" }
+        },
+        "gain": { "type": "array", "items": { "type": "number" } },
+        "offset": { "type": "array", "items": { "type": "number" } },
+        "soft_iron": {
+          "type": "array",
+          "description": "Optional 3x3 soft-iron correction matrix for magnetic sensors.",
+          "items": { "type": "array", "items": { "type": "number" } }
+        },
+        "temp_coeff": {
+          "type": "object",
+          "description": "Temperature compensation coefficients per channel.",
+          "additionalProperties": { "type": "array", "items": { "type": "number" } }
+        },
+        "position_m_refined": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Measured position override of the descriptor's nominal position_m for this unit."
+        },
+        "noise_floor": { "type": "array", "items": { "type": "number" } },
+        "valid": { "type": "boolean", "default": true }
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+Metadata-Version: 2.4
+Name: sentrixcapture
+Version: 0.1.0
+Summary: Physical-hardware capture layer for the Sentrix Mark 2 visuotactile glove.
+Requires-Python: >=3.11
+Requires-Dist: numpy
+Requires-Dist: pyarrow
+Requires-Dist: pydantic
+Requires-Dist: pyyaml
+Requires-Dist: jsonschema
+Provides-Extra: usb
+Requires-Dist: pyusb; extra == "usb"
+Provides-Extra: mcap
+Requires-Dist: mcap; extra == "mcap"
+Provides-Extra: camera
+Requires-Dist: pyrealsense2; extra == "camera"
+Requires-Dist: opencv-python; extra == "camera"
+Provides-Extra: gui
+Requires-Dist: fastapi; extra == "gui"
+Requires-Dist: uvicorn; extra == "gui"
+Requires-Dist: websockets; extra == "gui"
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"

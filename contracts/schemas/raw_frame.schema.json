@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentrix.dev/schemas/raw_frame-1.0.json",
+  "title": "Sentrix Raw Frame (logical)",
+  "description": "Canonical logical raw frame emitted by hardware (firmware) AND by SentrixSim. Count-agnostic and sensor_id-keyed: NO position is encoded in the frame. Goal: RealHardwareFrame structurally identical to SimFrame. This schema documents the decoded form; the on-wire packed form is specified in docs/USB_PROTOCOL.md and contracts/c/sentrix_frame.h.",
+  "oneOf": [
+    { "$ref": "#/$defs/field_frame" },
+    { "$ref": "#/$defs/dyn_frame" },
+    { "$ref": "#/$defs/sync_frame" },
+    { "$ref": "#/$defs/health_frame" }
+  ],
+  "$defs": {
+    "field_frame": {
+      "type": "object",
+      "description": "Magnetic field frame. One per measurement-latch instant (trigger).",
+      "required": ["frame_type", "schema_version", "frame_id", "trigger_id", "t_capture_us", "calib_version", "descriptor_version", "n_mag", "sensors"],
+      "additionalProperties": false,
+      "properties": {
+        "frame_type": { "const": "field" },
+        "schema_version": { "type": "integer", "const": 1 },
+        "frame_id": { "type": "integer", "minimum": 0, "description": "Monotonic per-stream sequence." },
+        "trigger_id": { "type": "integer", "minimum": 0, "description": "I3C broadcast latch group id; sensors sharing it were latched on one edge." },
+        "t_capture_us": { "type": "integer", "minimum": 0, "description": "Device-local microseconds at the measurement-latch instant (NOT read-out). 64-bit." },
+        "calib_version": { "type": "integer", "minimum": 0 },
+        "descriptor_version": { "type": "integer", "minimum": 0, "description": "Numeric handle for the active descriptor; full id resolved via the manifest." },
+        "n_mag": { "type": "integer", "minimum": 0, "description": "Magnetic sensor count THIS frame, from descriptor. Never hardcoded." },
+        "sensors": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/mag_sample" }
+        },
+        "frame_valid": { "type": "array", "items": { "type": "boolean" }, "description": "Per-sensor validity, length n_mag." },
+        "diagnostics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sat_mask": { "type": "array", "items": { "type": "boolean" } },
+            "dropout_mask": { "type": "array", "items": { "type": "boolean" } },
+            "range_flag": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "mag_sample": {
+      "type": "object",
+      "required": ["sensor_id", "bx", "by", "bz"],
+      "additionalProperties": false,
+      "properties": {
+        "sensor_id": { "type": "string", "description": "Stable opaque id; matches the descriptor. RAW ABSOLUTE field, un-zeroed." },
+        "bx": { "type": "number" },
+        "by": { "type": "number" },
+        "bz": { "type": "number" },
+        "temp_c": { "type": "number" },
+        "status": { "type": "integer", "description": "Per-sensor status byte (sat/overflow/comm bits)." }
+      }
+    },
+    "dyn_frame": {
+      "type": "object",
+      "description": "Dynamics (accelerometer) frame. Higher cadence; may carry a FIFO batch with per-sample timestamps.",
+      "required": ["frame_type", "schema_version", "frame_id", "t_capture_us", "n_dyn", "samples"],
+      "additionalProperties": false,
+      "properties": {
+        "frame_type": { "const": "dyn" },
+        "schema_version": { "type": "integer", "const": 1 },
+        "frame_id": { "type": "integer", "minimum": 0 },
+        "t_capture_us": { "type": "integer", "minimum": 0, "description": "Timestamp of the first sample in the batch." },
+        "n_dyn": { "type": "integer", "minimum": 0 },
+        "samples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["sensor_id", "ax", "ay", "az"],
+            "additionalProperties": false,
+            "properties": {
+              "sensor_id": { "type": "string" },
+              "ax": { "type": "number" },
+              "ay": { "type": "number" },
+              "az": { "type": "number" },
+              "dt_us": { "type": "integer", "description": "Offset from t_capture_us for FIFO-batched samples." }
+            }
+          }
+        },
+        "frame_valid": { "type": "array", "items": { "type": "boolean" } }
+      }
+    },
+    "sync_frame": {
+      "type": "object",
+      "description": "Camera-genlock strobe evidence. One record per emitted strobe edge. This is what SentrixSync consumes as HARDWARE / SHARED_EVENT evidence.",
+      "required": ["frame_type", "schema_version", "strobe_seq", "t_capture_us", "edge"],
+      "additionalProperties": false,
+      "properties": {
+        "frame_type": { "const": "sync" },
+        "schema_version": { "type": "integer", "const": 1 },
+        "strobe_seq": { "type": "integer", "minimum": 0 },
+        "t_capture_us": { "type": "integer", "minimum": 0 },
+        "edge": { "type": "string", "enum": ["rising", "falling"] }
+      }
+    },
+    "health_frame": {
+      "type": "object",
+      "description": "Low-rate device status. Feeds Capture QA and SentrixSync 'source' confidence.",
+      "required": ["frame_type", "schema_version", "t_capture_us"],
+      "additionalProperties": true,
+      "properties": {
+        "frame_type": { "const": "health" },
+        "schema_version": { "type": "integer", "const": 1 },
+        "t_capture_us": { "type": "integer", "minimum": 0 },
+        "bus_errors": { "type": "array", "items": { "type": "integer" } },
+        "dropout_mask": { "type": "array", "items": { "type": "boolean" } },
+        "die_temp_c": { "type": "number" },
+        "supply_mv": { "type": "integer" },
+        "usb_overruns": { "type": "integer" },
+        "usb_underruns": { "type": "integer" },
+        "buffer_highwater": { "type": "integer" },
+        "uptime_us": { "type": "integer" },
+        "fw_version": { "type": "string" },
+        "descriptor_version": { "type": "integer" },
+        "calib_version": { "type": "integer" }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentrixcapture"
+version = "0.1.0"
+description = "Physical-hardware capture layer for the Sentrix Mark 2 visuotactile glove."
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "pyarrow",
+    "pydantic",
+    "pyyaml",
+    "jsonschema",
+]
+
+[project.optional-dependencies]
+usb = ["pyusb"]
+mcap = ["mcap"]
+camera = ["pyrealsense2", "opencv-python"]
+gui = ["fastapi", "uvicorn", "websockets"]
+dev = ["pytest"]
+
+[project.scripts]
+sentrixcapture = "sentrixcapture.cli:main"
+
+[tool.setuptools]
+package-dir = { "sentrixcapture" = "src/sentrixcapture", "sentrix_contracts" = "contracts/python/sentrix_contracts" }
+packages = ["sentrixcapture", "sentrix_contracts"]
+
+[tool.setuptools.package-data]
+sentrix_contracts = ["../schemas/*.json", "../descriptors/*.json"]
