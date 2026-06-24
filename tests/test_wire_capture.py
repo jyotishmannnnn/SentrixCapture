@@ -1,24 +1,17 @@
 """Real host path: wire codec round-trips, CRC resync, and a full
 device-sim -> decode -> record -> manifest capture loop (hardware-free)."""
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "contracts" / "python"))
-sys.path.insert(0, str(ROOT / "src"))
-
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from sentrix_contracts import (load_descriptor, FieldFrame, MagSample, SyncEdge,
-                               HealthFrame, WireMap, encode_field, encode_sync,
-                               encode_health, iter_frames, frame_packet)
+from sentrix_contracts import (load_descriptor, bundled_descriptor_path, FieldFrame,
+                               MagSample, SyncEdge, HealthFrame, WireMap, encode_field,
+                               encode_sync, encode_health, iter_frames, frame_packet)
 from sentrixcapture import capture, descriptors
 
 
 def _desc():
-    return load_descriptor(ROOT / "contracts" / "descriptors" / "Mark2_v1.json")
+    return load_descriptor(bundled_descriptor_path("Mark2_v1"))
 
 
 def test_field_frame_wire_roundtrip():

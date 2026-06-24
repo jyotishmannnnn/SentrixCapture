@@ -14,8 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
-from sentrix_contracts import (Descriptor, FieldFrame, HealthFrame, SyncEdge,
-                               WireMap)
+from sentrix_contracts import (Descriptor, DynFrame, FieldFrame, HealthFrame,
+                               SyncEdge, WireMap)
 
 from . import descriptors, record, storage, transport
 from .session import DeviceRecord, Session
@@ -32,6 +32,8 @@ class CaptureResult:
     n_health: int
     sync_evidence_path: Path | None = None
     health_path: Path | None = None
+    mcap_path: Path | None = None
+    n_dyn: int = 0
     extras: dict = field(default_factory=dict)
 
 
@@ -39,14 +41,17 @@ def record_session(desc: Descriptor, byte_chunks: Iterable[bytes], *,
                    out_root: str | Path, session_id: str, device_uid: str,
                    descriptor_path: str | Path, descriptor_hash: str,
                    calibration_ref: str = "", operator: dict | None = None,
-                   task: dict | None = None) -> CaptureResult:
+                   task: dict | None = None, emit_mcap: bool = False) -> CaptureResult:
     wm = WireMap.from_descriptor(desc)
     fields: list[FieldFrame] = []
+    dyns: list[DynFrame] = []
     edges: list[SyncEdge] = []
     healths: list[HealthFrame] = []
     for fr in transport.read_stream(byte_chunks, wm):
         if isinstance(fr, FieldFrame):
             fields.append(fr)
+        elif isinstance(fr, DynFrame):
+            dyns.append(fr)
         elif isinstance(fr, SyncEdge):
             edges.append(fr)
         elif isinstance(fr, HealthFrame):
@@ -66,6 +71,15 @@ def record_session(desc: Descriptor, byte_chunks: Iterable[bytes], *,
     if healths:
         health_path = _write_health(healths, dev_dir / "health.parquet")
 
+    mcap_path = None
+    if emit_mcap:
+        from . import mcap_writer
+        mcap_path = mcap_writer.write_mcap(
+            dev_dir / "raw.mcap", fields=fields, dyns=dyns, edges=edges,
+            healths=healths, descriptor=desc,
+            meta={"descriptor_hash": descriptor_hash, "session_id": session_id,
+                  "device_uid": device_uid})
+
     sess = Session(
         session_id=session_id,
         created_utc=datetime.now(timezone.utc).isoformat(),
@@ -74,6 +88,7 @@ def record_session(desc: Descriptor, byte_chunks: Iterable[bytes], *,
             device_uid=device_uid, descriptor=desc, descriptor_hash=descriptor_hash,
             descriptor_ref="descriptor.json", calibration_ref=calibration_ref,
             raw_ref="raw.parquet",
+            raw_mcap_ref="raw.mcap" if mcap_path else "",
             sync_evidence_ref="sync_evidence.parquet" if sync_path else "",
             health_ref="health.parquet" if health_path else "")],
         sync={"method": "hardware_strobe", "strobe_master_device": device_uid,
@@ -84,7 +99,8 @@ def record_session(desc: Descriptor, byte_chunks: Iterable[bytes], *,
         session_dir=storage.session_root(out_root, session_id),
         manifest_path=manifest_path, raw_path=raw_path,
         n_field=len(fields), n_sync=len(edges), n_health=len(healths),
-        sync_evidence_path=sync_path, health_path=health_path)
+        sync_evidence_path=sync_path, health_path=health_path,
+        mcap_path=mcap_path, n_dyn=len(dyns))
 
 
 def record_replay(sim_parquet: str | Path, descriptor: str, *,

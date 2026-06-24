@@ -1,3 +1,4 @@
+sentrix-contracts>=0.1.0
 numpy
 pyarrow
 pydantic

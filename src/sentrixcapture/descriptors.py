@@ -6,14 +6,17 @@ import hashlib
 import json
 from pathlib import Path
 
-from sentrix_contracts import Descriptor, load_descriptor
-
-_SCHEMA_DIR = Path(__file__).resolve().parents[2] / "contracts" / "schemas"
-_DESC_DIR = Path(__file__).resolve().parents[2] / "contracts" / "descriptors"
+from sentrix_contracts import (
+    Descriptor,
+    bundled_descriptor_path,
+    bundled_schema_path,
+    load_descriptor,
+)
 
 
 def descriptor_path(version: str) -> Path:
-    return _DESC_DIR / f"{version}.json"
+    # canonical descriptors now ship inside the sentrix-contracts package
+    return bundled_descriptor_path(version)
 
 
 def load(version_or_path: str) -> Descriptor:
@@ -39,7 +42,7 @@ def validate(path: str | Path) -> list[str]:
         import warnings
         warnings.warn("jsonschema not installed; skipped schema validation (structural load still ran)")
         return []
-    schema = json.loads((_SCHEMA_DIR / "topology_descriptor.schema.json").read_text("utf-8"))
+    schema = json.loads(bundled_schema_path("topology_descriptor").read_text("utf-8"))
     inst = json.loads(Path(path).read_text("utf-8"))
     v = jsonschema.Draft202012Validator(schema)
     return [f"{'/'.join(map(str, e.path))}: {e.message}" for e in v.iter_errors(inst)]

@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Physical-hardware capture layer for the Sentrix Mark 2 visuotactile glove."
 requires-python = ">=3.11"
 dependencies = [
+    "sentrix-contracts>=0.1.0",
     "numpy",
     "pyarrow",
     "pydantic",
@@ -20,14 +21,20 @@ usb = ["pyusb"]
 mcap = ["mcap"]
 camera = ["pyrealsense2", "opencv-python"]
 gui = ["fastapi", "uvicorn", "websockets"]
-dev = ["pytest"]
+dev = ["pytest", "mcap"]
 
 [project.scripts]
 sentrixcapture = "sentrixcapture.cli:main"
 
+# sentrix_contracts is no longer vendored here — it is the standalone
+# `sentrix-contracts` package (extracted to ../SentrixContracts, CON-1).
 [tool.setuptools]
-package-dir = { "sentrixcapture" = "src/sentrixcapture", "sentrix_contracts" = "contracts/python/sentrix_contracts" }
-packages = ["sentrixcapture", "sentrix_contracts"]
+package-dir = { "sentrixcapture" = "src/sentrixcapture" }
+packages = ["sentrixcapture"]
 
-[tool.setuptools.package-data]
-sentrix_contracts = ["../schemas/*.json", "../descriptors/*.json"]
+[tool.pytest.ini_options]
+minversion = "7.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+filterwarnings = ["default"]

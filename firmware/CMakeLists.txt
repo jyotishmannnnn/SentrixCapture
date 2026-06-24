@@ -18,7 +18,7 @@ add_executable(sentrix_glove_fw
     src/config.c
     src/sensors/bmm350.c
     src/sensors/lis2dw12.c
-    # src/usb_descriptors.c   # TinyUSB device/string descriptors (board-specific)
+    src/usb_descriptors.c     # TinyUSB device/config/string descriptors (CAPFW-0)
 )
 
 target_include_directories(sentrix_glove_fw PRIVATE include src)

@@ -3,6 +3,7 @@ Name: sentrixcapture
 Version: 0.1.0
 Summary: Physical-hardware capture layer for the Sentrix Mark 2 visuotactile glove.
 Requires-Python: >=3.11
+Requires-Dist: sentrix-contracts>=0.1.0
 Requires-Dist: numpy
 Requires-Dist: pyarrow
 Requires-Dist: pydantic

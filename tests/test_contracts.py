@@ -5,19 +5,13 @@ must work with NO code change.
 Canonical Mark2_v1 is generated from SentrixSim's build_topology (see
 contracts/tools/gen_mark2_v1.py), so sensor_ids are the simulator's
 (bmm_<finger>_<k> / lis_<finger>)."""
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "contracts" / "python"))
-sys.path.insert(0, str(ROOT / "src"))
-
-from sentrix_contracts import load_descriptor, mag_columns, dyn_columns, column_for, parse_column, FieldFrame, MagSample
+from sentrix_contracts import (load_descriptor, bundled_descriptor_path, mag_columns,
+                               dyn_columns, column_for, parse_column, FieldFrame, MagSample)
 from sentrixcapture import record
 
 
 def _mark2():
-    return load_descriptor(ROOT / "contracts" / "descriptors" / "Mark2_v1.json")
+    return load_descriptor(bundled_descriptor_path("Mark2_v1"))
 
 
 def test_mark2_counts():

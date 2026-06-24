@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from . import __version__, descriptors
 
@@ -42,18 +43,30 @@ def _cmd_discover(_):
 
 def _cmd_record(args):
     from . import capture
-    if not args.from_sim:
-        print("Live USB record needs firmware + the `usb` extra. Use --from-sim "
-              "<episode.parquet> to replay a SentrixSim episode over the real wire "
-              "(hardware-free). See docs/DESKTOP.md.")
+    if args.from_usb:
+        # Live USB capture (CAPUSB-0). Needs the `usb` extra + a real glove.
+        from . import descriptors, usb_backend
+        dpath = descriptors.descriptor_path(args.descriptor) \
+            if not str(args.descriptor).endswith(".json") else Path(args.descriptor)
+        desc = descriptors.load(str(args.descriptor))
+        res = usb_backend.capture_from_usb(
+            desc, out_root=args.out, session_id=args.session,
+            device_uid=args.device_uid, descriptor_path=dpath,
+            descriptor_hash=descriptors.compute_hash(dpath), emit_mcap=args.mcap)
+    elif args.from_sim:
+        res = capture.record_replay(args.from_sim, args.descriptor, out_root=args.out,
+                                    session_id=args.session, device_uid=args.device_uid,
+                                    emit_mcap=args.mcap)
+    else:
+        print("Provide --from-sim <episode.parquet> (hardware-free replay) or "
+              "--from-usb (live glove, needs the `usb` extra + a board). See docs/DESKTOP.md.")
         return
-    res = capture.record_replay(args.from_sim, args.descriptor, out_root=args.out,
-                                session_id=args.session, device_uid=args.device_uid)
     print(json.dumps({
         "session_dir": str(res.session_dir),
         "manifest": str(res.manifest_path),
         "field_frames": res.n_field, "sync_edges": res.n_sync,
         "health_frames": res.n_health,
+        "mcap": str(res.mcap_path) if res.mcap_path else None,
     }, indent=2))
 
 
@@ -66,10 +79,14 @@ def main(argv=None):
     sub.add_parser("discover").set_defaults(fn=_cmd_discover)
     rp = sub.add_parser("record", help="record a session (live USB or --from-sim replay)")
     rp.add_argument("--from-sim", default=None, help="SentrixSim raw parquet to replay over the wire")
+    rp.add_argument("--from-usb", action="store_true",
+                    help="live capture from a connected glove (CAPUSB-0; needs the `usb` extra)")
     rp.add_argument("--descriptor", default="Mark2_v1", help="topology descriptor version or path")
     rp.add_argument("--session", default="s001")
     rp.add_argument("--device-uid", default="glove_sim")
     rp.add_argument("--out", default="./captures")
+    rp.add_argument("--mcap", action="store_true",
+                    help="also write raw.mcap (needs the `mcap` extra)")
     rp.set_defaults(fn=_cmd_record)
     args = p.parse_args(argv)
     args.fn(args)
